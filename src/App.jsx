@@ -11,52 +11,86 @@
   {id: int, title: string, completed: boolean},
   ]
   */}
+"use strict"
+import { useState, useEffect } from "react";
 
-import { useState } from "react";
-
+const API_URL = "http://127.0.0.1:8000/tasks";
 
 export default function App() {
 
-  const [tasks, setTasks] = useState([
-    { id: 1, title: "Do washes", completed: true }
-  ]);
-
+  const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState('');
   const [completed, setcompleted] = useState(false);
-  // const [done, setDone] = useState(false);
+
+  useEffect(()=>{
+    const fetchTasks = async () =>{
+      try{
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        setTasks(data);
+      } catch (err){
+        console.error("Failed to fetch tasks:", err);
+      }
+    };
+    fetchTasks();
+  }, [])
 
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const newTask = {
-      id: Date.now(),
-      title: title,
-      completed: completed
+    try{
+      const res = await fetch(API_URL,{
+        method: "POST",
+        headers: {"Content-type": "application/json"},
+        body: JSON.stringify({title: title.trim(), completed})
+      });
+
+      if (!res.ok) throw new Error("Failed to create task");
+
+      const createdTask = await res.json();
+      setTasks([...tasks, createdTask]);
+      setTitle("");
+      setcompleted(false);
+      // console.log(tasks);
+    }catch (err){
+      console.error(err);
     }
-
-    setTasks([...tasks, newTask]);
-
-    console.log(tasks);
-    setTitle('');
-    setcompleted(false);
   };
 
-  const handleDelete = (id) => {
-    const updatedTasks = tasks.filter((task)=> task.id !== id);
-    setTasks(updatedTasks);
+  const handleDelete = async (id) => {
+    try{
+      const res = await fetch(`${API_URL}/${id}`,{
+        method:"DELETE",
+      });
+      
+      if (!res.ok) throw new Error("Failed to fetch");
+
+      const remainingTasks = tasks.filter((task)=> task.id !== id);
+      setTasks(remainingTasks);
+    }catch (err){
+      console.error(err)
+    }
   };
 
-  const handleUpdate = (id, d) => {
-    const updatedTasks = tasks.map((task)=>{
-      if (task.id === id){
-        return {...task, completed: d}
-      }
-      return task;
+  const handleUpdate = async (id, d) => {
+   try{
+    const res = await fetch(`${API_URL}/${id}`,{
+      method: "PUT",
+      headers: {"Content-type" : "application/json"},
+      body: JSON.stringify({completed: d})
     });
 
+    if (!res.ok) throw new Error("Failed to fetch");
+
+    const updatedTasks = tasks.map((task)=>
+      task.id === id? {...task, completed: d}: task
+    );
     setTasks(updatedTasks);
+   } catch(err){
+    console.error(err)
+   }
   };
 
   return (
